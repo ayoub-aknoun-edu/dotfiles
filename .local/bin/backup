@@ -21,6 +21,9 @@ STAMP_FILE="$DATA_DIR/last-success"
 PRUNE_STAMP="$DATA_DIR/last-prune"
 BACKUP_MAX_FILE="100M"
 PRUNE_EVERY_DAYS=7
+LOW_SPACE_GIB=2   # warn when the MEGA account has less free space than this
+# NB: rclone.conf [mega] needs `hard_delete = true`; otherwise restic's prune
+# moves old packs to MEGA's Rubbish Bin, which still counts toward the quota.
 
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-rclone:mega:arch-backup}"
 export RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-$DATA_DIR/restic-password}"
@@ -70,6 +73,18 @@ cmd_run() {
     date +%s > "$STAMP_FILE"
     if [[ ! -f "$PRUNE_STAMP" ]] || (( $(date +%s) - $(cat "$PRUNE_STAMP") > PRUNE_EVERY_DAYS * 86400 )); then
         restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 && date +%s > "$PRUNE_STAMP"
+    fi
+    check_space
+}
+
+# Warn before the MEGA account fills up (a full account makes backups fail).
+check_space() {
+    local free
+    free="$(rclone about mega: --json 2>/dev/null | jq -r '.free // empty')" || return 0
+    [[ "$free" =~ ^[0-9]+$ ]] || return 0
+    if (( free < LOW_SPACE_GIB * 1024 ** 3 )); then
+        notify -u critical "Backup space almost full" \
+            "MEGA has $(numfmt --to=iec "$free") free. Check the Rubbish Bin at mega.nz, or ask to trim the backup."
     fi
 }
 

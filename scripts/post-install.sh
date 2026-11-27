@@ -39,6 +39,7 @@ UNITS=(
     dots-autosync.timer
     dev-cleanup.timer
     tmux-prune.timer
+    reboot-check.path
 )
 
 for unit in "${UNITS[@]}"; do

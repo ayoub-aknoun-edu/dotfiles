@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for kernel updates that need a reboot
+
+[Path]
+PathChanged=/usr/lib/modules
+
+[Install]
+WantedBy=default.target

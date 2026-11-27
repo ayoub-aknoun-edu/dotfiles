@@ -1,0 +1,8 @@
+[Unit]
+Description=Notify when a kernel update needs a reboot (~/.local/bin/reboot-check)
+
+[Service]
+Type=oneshot
+# Let the pacman transaction finish first; further triggers meanwhile are merged.
+ExecStartPre=/bin/sleep 30
+ExecStart=%h/.local/bin/reboot-check

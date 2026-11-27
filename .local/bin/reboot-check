@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# reboot-check: notify once when a kernel update removed the running kernel's
+# modules. Until a reboot, anything that needs a not-yet-loaded module (a new
+# USB device, a filesystem type, ...) silently fails to load.
+# Triggered by reboot-check.path whenever /usr/lib/modules changes.
+set -euo pipefail
+
+running="${KERNEL_RELEASE:-$(uname -r)}"   # KERNEL_RELEASE: override for testing
+[[ -d "/usr/lib/modules/$running" ]] && exit 0
+
+stamp="${XDG_RUNTIME_DIR:-/tmp}/reboot-check.$running"
+[[ -e "$stamp" ]] && exit 0   # already told the user about this kernel
+
+installed="$(pacman -Q linux 2>/dev/null | awk '{print $2}')"
+notify-send -a System -i system-reboot -u critical "Reboot needed" \
+    "The kernel was updated (running ${running}, installed ${installed:-?}). Reboot when convenient: until then, newly plugged USB devices may not work."
+touch "$stamp"
