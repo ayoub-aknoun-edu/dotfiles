@@ -12,6 +12,6 @@ stamp="${XDG_RUNTIME_DIR:-/tmp}/reboot-check.$running"
 [[ -e "$stamp" ]] && exit 0   # already told the user about this kernel
 
 installed="$(pacman -Q linux 2>/dev/null | awk '{print $2}')"
-notify-send -a System -i system-reboot -u critical "Reboot needed" \
+notify-send -a "System update" -i system-software-update "Reboot needed" \
     "The kernel was updated (running ${running}, installed ${installed:-?}). Reboot when convenient: until then, newly plugged USB devices may not work."
 touch "$stamp"
