@@ -36,7 +36,7 @@ thickness = 28
 
 [brightness]
 enable_ddcutil = true
-minimum_brightness = 0.0099999997764825821
+minimum_brightness = 0.009999999776482582
 
 [calendar]
 enabled = true
@@ -185,7 +185,7 @@ widget_order = [
     box_height = 196.0
     box_width = 810.0
     cx = 780.0
-    cy = 598.66668701171875
+    cy = 598.6666870117188
     output = "PHONE-1"
     placement_height = 720.0
     placement_width = 1560.0
@@ -222,10 +222,10 @@ widget_order = [
 
         [lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
         background_color = "surface"
-        background_opacity = 0.55000000000000004
+        background_opacity = 0.55
         background_radius = 22.0
         center_password_text = false
-        input_opacity = 0.84999999999999998
+        input_opacity = 0.85
         input_radius = 14.0
         layout = "regular"
         show_caps_lock = true
@@ -257,7 +257,7 @@ widget_order = [
     box_height = 110.0
     box_width = 420.0
     cx = 270.0
-    cy = 950.00006103515625
+    cy = 950.0000610351562
     output = "eDP-1"
     placement_height = 1080.0
     placement_width = 1920.0
@@ -297,7 +297,7 @@ widget_order = [
     box_height = 240.0
     box_width = 640.0
     cx = 380.0
-    cy = 770.00006103515625
+    cy = 770.0000610351562
     output = "eDP-1"
     placement_height = 1080.0
     placement_width = 1920.0
@@ -362,7 +362,7 @@ enabled = false
 enabled = false
 
 [widget.control-center]
-scale = 0.94999999999999996
+scale = 0.95
 
 [widget.launcher]
 glyph = "cube"
