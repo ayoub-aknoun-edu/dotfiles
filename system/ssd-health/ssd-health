@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# ssd-health (root, daily via ssd-health.timer): read each NVMe drive's
+# SMART/health log, save a summary any user can read (/var/lib/ssd-health/
+# <drive>.json, shown by ~/.local/bin/ssd-health) and notify the logged-in
+# user(s) when the drive reports a problem. Installed by
+# `scripts/setup-system.sh ssd-health` to /usr/local/lib/ssd-health.
+set -euo pipefail
+umask 022
+
+STATE_DIR="${STATE_DIRECTORY:-/var/lib/ssd-health}"
+WEAR_WARN_PCT=80     # % of the rated write endurance used
+SPARE_MARGIN_PCT=10  # warn this close to the drive's own spare threshold
+
+# Desktop notification to every logged-in user with a session bus.
+notify_users() {
+    local bus uid user
+    for bus in /run/user/*/bus; do
+        [[ -S "$bus" ]] || continue
+        uid="${bus#/run/user/}"; uid="${uid%/bus}"
+        (( uid >= 1000 )) || continue
+        user="$(id -nu "$uid" 2>/dev/null)" || continue
+        runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" \
+            notify-send -a "SSD health" -i drive-harddisk -u critical "$1" "$2" || true
+    done
+}
+
+# smartctl JSON → the fields worth keeping.
+summarize() {
+    jq '{
+        checked:   (now | floor),
+        model:     ((.model_name // "unknown") | sub("\\s+$"; "")),
+        firmware:  .firmware_version,
+        passed:    .smart_status.passed,
+        temperature_c: .temperature.current
+    } + (.nvme_smart_health_information_log // {} | {
+        critical_warning, available_spare, available_spare_threshold,
+        percentage_used, data_units_written, power_on_hours,
+        unsafe_shutdowns, media_errors, num_err_log_entries
+    })'
+}
+
+# Problems in a summary, as one sentence each. Counts are part of the text, so
+# a worsening problem changes the text and notifies again.
+problems() {
+    jq -r --argjson wear "$WEAR_WARN_PCT" --argjson margin "$SPARE_MARGIN_PCT" '
+        [ (select(.passed == false or (.critical_warning // 0) != 0)
+              | "The drive reports a CRITICAL health warning. Back up now and plan a replacement."),
+          (select((.media_errors // 0) > 0)
+              | "Media (data integrity) errors: \(.media_errors)."),
+          (select(.available_spare != null and .available_spare_threshold != null
+                  and .available_spare <= .available_spare_threshold + $margin)
+              | "Spare blocks low: \(.available_spare) % (drive limit \(.available_spare_threshold) %)."),
+          (select((.percentage_used // 0) >= $wear)
+              | "Worn: \(.percentage_used) % of its rated write endurance used.")
+        ] | join(" ")' <<< "$1"
+}
+
+found=0
+for dev in /dev/nvme[0-9]; do
+    [[ -c "$dev" ]] || continue
+    found=1
+    name="${dev##*/}"
+    out="$STATE_DIR/$name.json"
+    # smartctl's exit code is a bit mask that also flags drive warnings, so
+    # judge by the JSON, not the exit code.
+    json="$(smartctl -j -a "$dev" || true)"
+    summary="$(summarize <<< "$json")" || { echo "ssd-health: cannot parse smartctl output for $dev" >&2; continue; }
+    old="$(cat "$out" 2>/dev/null || echo '{}')"
+    issues="$(problems "$summary")"
+    summary="$(jq --arg issues "$issues" '. + {issues: $issues}' <<< "$summary")"
+    printf '%s\n' "$summary" > "$out.tmp" && mv "$out.tmp" "$out"
+
+    # Notify on a new or changed problem, not every day for the same one.
+    if [[ -n "$issues" && "$issues" != "$(jq -r '.issues // ""' <<< "$old")" ]]; then
+        notify_users "SSD problem: $(jq -r .model <<< "$summary")" "$issues Details: ssd-health"
+    fi
+    echo "$name: ${issues:-OK}"
+done
+(( found )) || echo "ssd-health: no NVMe drive found" >&2

@@ -16,6 +16,7 @@
 #   sudo scripts/setup-system.sh fallback-kernel   boot menu entry for linux-lts (install it first), in case a kernel update breaks boot
 #   sudo scripts/setup-system.sh docker-priority   containers + builds get lower CPU/IO priority than the desktop (no lag)
 #   sudo scripts/setup-system.sh coredump-limit    don't process multi-GB crash dumps (crash storms froze the desktop)
+#   sudo scripts/setup-system.sh ssd-health        daily SSD (NVMe) health check + notification on problems ('ssd-health' shows it)
 #   sudo scripts/setup-system.sh greeter-fallback  greetd with the plain tuigreet (if the greeter breaks)
 #   sudo scripts/setup-system.sh docker            socket-activate Docker + add you to the docker group
 #   sudo scripts/setup-system.sh vm                socket-activate libvirtd + libvirt group + IPv4 forwarding
@@ -366,6 +367,19 @@ cmd_coredump_limit() {
     ok "core dumps of processes > 1 GiB are skipped (systemd-coredump reads its config per crash)"
 }
 
+# Daily SMART check of the NVMe SSD; summary in /var/lib/ssd-health (readable
+# by ~/.local/bin/ssd-health), desktop notification when the drive reports a problem.
+cmd_ssd_health() {
+    require_pkgs smartmontools jq libnotify
+    install_file "$SYS/ssd-health/ssd-health" /usr/local/lib/ssd-health 755
+    install_file "$SYS/ssd-health/ssd-health.service" /etc/systemd/system/ssd-health.service
+    install_file "$SYS/ssd-health/ssd-health.timer" /etc/systemd/system/ssd-health.timer
+    systemctl daemon-reload
+    systemctl enable --now ssd-health.timer
+    systemctl start ssd-health.service
+    ok "SSD health: $(cat /var/lib/ssd-health/*.json 2>/dev/null | jq -r '"\(.model): wear \(.percentage_used) %, " + (if .issues == "" then "no problems" else .issues end)')"
+}
+
 cmd_greeter_fallback() {
     require_pkgs greetd greetd-tuigreet
     local tmp
@@ -385,7 +399,7 @@ EOF
     info "Reboot (or: systemctl restart greetd from a TTY) for the text login."
 }
 
-[[ $# -gt 0 ]] || { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[[ $# -gt 0 ]] || { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 for cmd in "$@"; do
     case "$cmd" in
         services)         cmd_services ;;
@@ -408,6 +422,7 @@ for cmd in "$@"; do
         fallback-kernel)  cmd_fallback_kernel ;;
         docker-priority)  cmd_docker_priority ;;
         coredump-limit)   cmd_coredump_limit ;;
+        ssd-health)       cmd_ssd_health ;;
         greeter-fallback) cmd_greeter_fallback ;;
         *) die "unknown command: $cmd" ;;
     esac

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check NVMe SSD health (SMART) and warn on problems
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/ssd-health
+StateDirectory=ssd-health
+StateDirectoryMode=0755
+Nice=19
+IOSchedulingClass=idle
