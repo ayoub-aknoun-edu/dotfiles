@@ -1,67 +1,175 @@
-// fastfetch — tree layout in three groups (Machine / System / Your setup).
-// Colors are the terminal's ANSI colors only, so they follow the wallpaper
-// palette (Noctalia → kitty template) like everything else.
+// fastfetch: tree layout in three groups (Machine / System / Your setup).
+// Colors are the terminal's ANSI colors, so they follow the wallpaper palette.
+// Icons are Nerd Font Material Design glyphs (md-*), one per line.
 {
-    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-    "logo": {
-        "type": "builtin",
-        "source": "arch",
-        "color": { "1": "blue", "2": "cyan" },
-        "padding": { "top": 2, "left": 1, "right": 4 }
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "builtin",
+    "source": "arch",
+    "color": {
+      "1": "blue",
+      "2": "cyan"
     },
-    "display": {
-        "separator": "  ",
-        "key": { "width": 20 },
-        "color": { "keys": "blue", "title": "magenta", "output": "default" },
-        "bar": {
-            "width": 12,
-            "char": { "elapsed": "━", "total": "━" },
-            "border": { "left": "", "right": "" },
-            "color": { "elapsed": "auto", "total": "90" }
-        },
-        "percent": { "type": ["num", "bar"], "green": 60, "yellow": 85 },
-        "size": { "binaryPrefix": "jedec", "ndigits": 1 }
+    "padding": {
+      "top": 2,
+      "left": 1,
+      "right": 4
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "key": {
+      "width": 19
     },
-    "modules": [
-        { "type": "title", "format": "{#1;magenta}{user-name}{#} {#90}@{#} {#1;blue}{host-name}{#}" },
-        { "type": "custom", "format": "{#90}─────────────────────────────────────────────" },
-
-        // ── Machine ─────────────────────────────────────────────────────────
-        { "type": "custom", "format": "{#1;blue}╭─ 󰌢  Machine" },
-        { "type": "host",    "key": "│ ├  Laptop",  "keyColor": "blue", "format": "{family}" },
-        // CPU name without "11th Gen", "(R)", "(TM)": Intel Core i7-1165G7
-        { "type": "command", "key": "│ ├  CPU",     "keyColor": "blue",
-          "text": "n=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 | sed -E 's/\\((R|TM)\\)//g; s/[0-9]+th Gen //; s/ (CPU|@).*//; s/ +/ /g'); f=$(awk '{printf \"%.2f\", $1/1e6}' /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null); echo \"$n · $(nproc) threads @ $f GHz\"" },
-        { "type": "gpu",     "key": "│ ├ 󰢮 GPU",     "keyColor": "blue", "format": "{name}" },
-        { "type": "memory",  "key": "│ ├ 󰍛 Memory",  "keyColor": "blue",
-          "format": "{percentage-bar} {used} / {total}" },
-        { "type": "disk",    "key": "│ ├ 󰋊 Disk {mountpoint}", "keyColor": "blue", "folders": "/:/home",
-          "format": "{size-percentage-bar} {size-used} / {size-total}" },
-        { "type": "display", "key": "│ ├ 󰍹 Screen",  "keyColor": "blue",
-          "format": "{inch}\" {width}×{height} @ {refresh-rate} Hz" },
-        { "type": "battery", "key": "│ ╰ 󰁹 Battery", "keyColor": "blue",
-          "format": "{capacity-bar} {capacity} · {status}" },
-
-        // ── System ──────────────────────────────────────────────────────────
-        { "type": "custom", "format": "{#1;magenta}╭─ 󰣇  System" },
-        { "type": "os",       "key": "│ ├ 󰣇 OS",       "keyColor": "magenta", "format": "{name} · kernel {kernel-release}" },
-        { "type": "wm",       "key": "│ ├  Compositor", "keyColor": "magenta", "format": "{pretty-name} {version}" },
-        { "type": "command",  "key": "│ ├ 󰕮 Desktop shell", "keyColor": "magenta",
-          "text": "pacman -Q noctalia 2>/dev/null | awk '{sub(/-[0-9]+$/,\"\",$2); print \"Noctalia \" $2}'" },
-        { "type": "packages", "key": "│ ├ 󰏖 Packages", "keyColor": "magenta", "format": "{all}" },
-        { "type": "shell",    "key": "│ ├  Terminal", "keyColor": "magenta", "format": "{pretty-name} {version} · kitty · tmux" },
-        { "type": "uptime",   "key": "│ ╰ 󰅐 Uptime",   "keyColor": "magenta" },
-
-        // ── Your setup (things this rice maintains) ─────────────────────────
-        { "type": "custom", "format": "{#1;cyan}╭─ 󰸉  Your setup" },
-        { "type": "command", "key": "│ ├ 󰸉 Wallpaper", "keyColor": "cyan",
-          "text": "sed -n 's/^\\$wallpaper = //p' \"$HOME/.config/theme/generated/hyprlock.conf\" 2>/dev/null | xargs -r basename | sed -E 's/\\.[a-zA-Z]+$//; s/-[a-z0-9]{6}$//; s/[-_]+/ /g'" },
-        { "type": "command", "key": "│ ├ 󰁯 Backup", "keyColor": "cyan",
-          "text": "f=\"$HOME/.local/share/backup/last-success\"; if [ -f \"$f\" ]; then s=$(( $(date +%s) - $(cat \"$f\") )); if [ $s -lt 7200 ]; then echo \"last one $((s/60)) min ago\"; elif [ $s -lt 172800 ]; then echo \"last one $((s/3600)) h ago\"; else echo \"⚠ last one $((s/86400)) days ago\"; fi; else echo 'never ran'; fi" },
-        { "type": "command", "key": "│ ╰ 󰋊 SSD", "keyColor": "cyan",
-          "text": "jq -r '\"\\(.percentage_used) % worn · \" + (if (.issues // \"\") == \"\" then \"healthy\" else \"⚠ see: ssd-health\" end)' /var/lib/ssd-health/nvme0.json 2>/dev/null || echo 'not checked yet'" },
-
-        "break",
-        { "type": "colors", "symbol": "circle", "paddingLeft": 2 }
-    ]
+    "color": {
+      "keys": "blue",
+      "title": "magenta",
+      "output": "default"
+    },
+    "bar": {
+      "width": 12,
+      "char": {
+        "elapsed": "━",
+        "total": "━"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "auto",
+        "total": "90"
+      }
+    },
+    "percent": {
+      "type": [
+        "num",
+        "bar"
+      ],
+      "green": 60,
+      "yellow": 85
+    },
+    "size": {
+      "binaryPrefix": "jedec",
+      "ndigits": 1
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "{#1;magenta}{user-name}{#} {#90}@{#} {#1;blue}{host-name}{#}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}──────────────────────────────────────────────────"
+    },
+    {
+      "type": "custom",
+      "format": "{#1;blue}╭─ 󰨇  Machine"
+    },
+    {
+      "type": "host",
+      "key": "│ ├ 󰌢  Model",
+      "keyColor": "blue",
+      "format": "{family}"
+    },
+    {
+      "type": "command",
+      "key": "│ ├ 󰘚  CPU",
+      "keyColor": "blue",
+      "text": "n=$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1 | sed -E 's/\\((R|TM)\\)//g; s/[0-9]+th Gen //; s/ (CPU|@).*//; s/ +/ /g'); f=$(awk '{printf \"%.1f\", $1/1e6}' /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null); echo \"$n · $(nproc) threads · up to $f GHz\""
+    },
+    {
+      "type": "gpu",
+      "key": "│ ├ 󰢮  GPU",
+      "keyColor": "blue",
+      "format": "Intel {name}"
+    },
+    {
+      "type": "memory",
+      "key": "│ ├ 󰍛  Memory",
+      "keyColor": "blue",
+      "format": "{percentage-bar}  {used} / {total}"
+    },
+    {
+      "type": "disk",
+      "key": "│ ├ 󰋊  Disk {mountpoint}",
+      "keyColor": "blue",
+      "folders": "/:/home",
+      "format": "{size-percentage-bar}  {size-used} / {size-total}"
+    },
+    {
+      "type": "battery",
+      "key": "│ ├ 󰁹  Battery",
+      "keyColor": "blue",
+      "format": "{capacity-bar}  {capacity} · {status}"
+    },
+    {
+      "type": "display",
+      "key": "│ ╰ 󰍺  Screens",
+      "keyColor": "blue",
+      "compactType": "original-with-refresh-rate"
+    },
+    {
+      "type": "custom",
+      "format": "{#1;magenta}╭─ 󰣇  System"
+    },
+    {
+      "type": "os",
+      "key": "│ ├ 󰌽  OS",
+      "keyColor": "magenta",
+      "format": "{name} · kernel {kernel-release}"
+    },
+    {
+      "type": "command",
+      "key": "│ ├ 󰕮  Desktop",
+      "keyColor": "magenta",
+      "text": "pacman -Q hyprland noctalia 2>/dev/null | awk '{sub(/-[0-9]+$/,\"\",$2); v[$1]=$2} END {printf \"Hyprland %s · Noctalia %s\\n\", v[\"hyprland\"], v[\"noctalia\"]}'"
+    },
+    {
+      "type": "packages",
+      "key": "│ ├ 󰏗  Packages",
+      "keyColor": "magenta",
+      "format": "{all}"
+    },
+    {
+      "type": "shell",
+      "key": "│ ├ 󰆍  Terminal",
+      "keyColor": "magenta",
+      "format": "{pretty-name} {version} · kitty · tmux"
+    },
+    {
+      "type": "uptime",
+      "key": "│ ╰ 󰅐  Uptime",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "custom",
+      "format": "{#1;cyan}╭─ 󰸌  Your setup"
+    },
+    {
+      "type": "command",
+      "key": "│ ├ 󰥶  Wallpaper",
+      "keyColor": "cyan",
+      "text": "sed -n 's/^\\$wallpaper = //p' \"$HOME/.config/theme/generated/hyprlock.conf\" 2>/dev/null | xargs -r basename | sed -E 's/\\.[a-zA-Z]+$//; s/-[a-z0-9]{6}$//; s/[-_]+/ /g'"
+    },
+    {
+      "type": "command",
+      "key": "│ ├ 󰅧  Backup",
+      "keyColor": "cyan",
+      "text": "f=\"$HOME/.local/share/backup/last-success\"; if [ -f \"$f\" ]; then s=$(( $(date +%s) - $(cat \"$f\") )); if [ $s -lt 7200 ]; then echo \"$((s/60)) min ago · MEGA\"; elif [ $s -lt 172800 ]; then echo \"$((s/3600)) h ago · MEGA\"; else echo \"⚠ $((s/86400)) days ago · run: backup run\"; fi; else echo \"never ran\"; fi"
+    },
+    {
+      "type": "command",
+      "key": "│ ╰ 󰗶  SSD health",
+      "keyColor": "cyan",
+      "text": "jq -r '\"\\(.percentage_used) % worn · \" + (if (.issues // \"\") == \"\" then \"healthy\" elif (.issues | startswith(\"Heavy writing\")) then \"⚠ heavy writing (ssd-health)\" else \"⚠ problem (ssd-health)\" end)' /var/lib/ssd-health/nvme0.json 2>/dev/null || echo \"not checked yet\""
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle",
+      "paddingLeft": 2
+    }
+  ]
 }
