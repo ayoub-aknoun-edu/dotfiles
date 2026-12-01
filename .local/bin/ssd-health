@@ -26,7 +26,7 @@ for f in "${files[@]}"; do
         "  Health:           \(if .issues == "" then "OK, no warnings" else "⚠ " + .issues end)",
         "  Wear:             \(.percentage_used | n) % of rated write endurance used",
         "  Spare blocks:     \(.available_spare | n) % (drive limit \(.available_spare_threshold | n) %)",
-        "  Written so far:   \(.data_units_written | tb)",
+        "  Written so far:   \(.data_units_written | tb)\(if .write_rate_gb_day then "  (lately \(.write_rate_gb_day) GB/day)" else "" end)",
         "  Powered on:       \(.power_on_hours | n) hours",
         "  Temperature:      \(.temperature_c | n) °C",
         "  Media errors:     \(.media_errors | n)    Unsafe shutdowns: \(.unsafe_shutdowns | n)"

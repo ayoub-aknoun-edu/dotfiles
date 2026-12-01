@@ -10,6 +10,8 @@ umask 022
 STATE_DIR="${STATE_DIRECTORY:-/var/lib/ssd-health}"
 WEAR_WARN_PCT=80     # % of the rated write endurance used
 SPARE_MARGIN_PCT=10  # warn this close to the drive's own spare threshold
+WRITE_WARN_GB_DAY=500  # warn above this many GB written per day (normal here: ~100)
+MIN_RATE_HOURS=6       # need at least this much time between checks to judge the rate
 
 # Desktop notification to every logged-in user with a session bus.
 notify_users() {
@@ -39,10 +41,24 @@ summarize() {
     })'
 }
 
+# GB written per day since the previous check (null when the gap is too short
+# to judge, e.g. right after a manual --refresh).
+add_write_rate() {
+    jq --argjson old "$2" --argjson min_hours "$MIN_RATE_HOURS" '
+        (.checked - ($old.checked // .checked)) as $secs
+        | . + {write_rate_gb_day:
+            (if $secs >= $min_hours * 3600 and $old.data_units_written != null
+                and .data_units_written != null
+             then ((.data_units_written - $old.data_units_written) * 512000 / 1e9
+                   / ($secs / 86400) | round)
+             else null end)}' <<< "$1"
+}
+
 # Problems in a summary, as one sentence each. Counts are part of the text, so
 # a worsening problem changes the text and notifies again.
 problems() {
-    jq -r --argjson wear "$WEAR_WARN_PCT" --argjson margin "$SPARE_MARGIN_PCT" '
+    jq -r --argjson wear "$WEAR_WARN_PCT" --argjson margin "$SPARE_MARGIN_PCT" \
+          --argjson write_warn "$WRITE_WARN_GB_DAY" '
         [ (select(.passed == false or (.critical_warning // 0) != 0)
               | "The drive reports a CRITICAL health warning. Back up now and plan a replacement."),
           (select((.media_errors // 0) > 0)
@@ -51,7 +67,9 @@ problems() {
                   and .available_spare <= .available_spare_threshold + $margin)
               | "Spare blocks low: \(.available_spare) % (drive limit \(.available_spare_threshold) %)."),
           (select((.percentage_used // 0) >= $wear)
-              | "Worn: \(.percentage_used) % of its rated write endurance used.")
+              | "Worn: \(.percentage_used) % of its rated write endurance used."),
+          (select((.write_rate_gb_day // 0) > $write_warn)
+              | "Heavy writing: \(.write_rate_gb_day) GB per day since the last check (normal: ~100). Usually Docker or a build loop; it wears the drive out early.")
         ] | join(" ")' <<< "$1"
 }
 
@@ -66,6 +84,7 @@ for dev in /dev/nvme[0-9]; do
     json="$(smartctl -j -a "$dev" || true)"
     summary="$(summarize <<< "$json")" || { echo "ssd-health: cannot parse smartctl output for $dev" >&2; continue; }
     old="$(cat "$out" 2>/dev/null || echo '{}')"
+    summary="$(add_write_rate "$summary" "$old")"
     issues="$(problems "$summary")"
     summary="$(jq --arg issues "$issues" '. + {issues: $issues}' <<< "$summary")"
     printf '%s\n' "$summary" > "$out.tmp" && mv "$out.tmp" "$out"
