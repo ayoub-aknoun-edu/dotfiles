@@ -9,8 +9,8 @@ alias rm='rm -I --preserve-root'
 # fastfetch
 alias ff='fastfetch'
 
-# lazydocker
-alias lzd="lazydocker"
+# lazydocker (Docker TUI: containers, logs, images, volumes, compose)
+alias lzd='lazydocker'
 
 # clear
 alias cls='clear'
@@ -37,9 +37,11 @@ command -v nvim >/dev/null 2>&1 && alias vim='nvim'
 
 # Use eza/bat if installed (optional)
 if command -v eza >/dev/null 2>&1; then
-  alias ls='eza -a --group-directories-first --icons'
-  alias ll='eza -la --group-directories-first --icons'
-  alias tree='eza --tree --icons'
+  # --icons=auto, not bare --icons: since eza 0.20 --icons takes an optional
+  # value, so `ll Dev` parsed "Dev" as the icon mode and failed.
+  alias ls='eza -a --group-directories-first --icons=auto'
+  alias ll='eza -la --group-directories-first --icons=auto'
+  alias tree='eza --tree --icons=auto'
 fi
 
 # ripgrep with smart case. grep stays real grep: rg's flags differ (-E is
@@ -50,7 +52,7 @@ fi
 alias grep='grep --color=auto'
 
 # Pacman helpers
-alias pacup='sudo pacman -Syu'
+alias pacup='up'   # full safe update: Arch news + repo + AUR (~/.local/bin/up)
 alias pacs='pacman -Ss'
 alias paci='sudo pacman -S'
 alias pacr='sudo pacman -Rns'

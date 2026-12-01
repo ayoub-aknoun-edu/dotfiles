@@ -75,24 +75,14 @@ mkarchive() {
   esac
 }
 
-# Quick grep (prefers ripgrep)
-rgrep() {
-  if command -v rg >/dev/null 2>&1; then
-    rg --smart-case "$@"
-  else
-    grep -R --line-number --color=auto "$@"
-  fi
-}
-
-
+# Serve the current folder over HTTP.
+#   serve [port]        this computer only (127.0.0.1), default port 8000
+#   serve --lan [port]  also reachable from the local network (phone, other PC)
 serve() {
+  bind=127.0.0.1
+  if [ "${1:-}" = "--lan" ]; then bind=0.0.0.0; shift; fi
   port="${1:-8000}"
-  if command -v python >/dev/null 2>&1; then
-    python -m http.server "$port"
-  elif command -v python3 >/dev/null 2>&1; then
-    python3 -m http.server "$port"
-  else
-    printf '%s\n' "serve: python not found"
-    return 127
-  fi
+  py=$(command -v python3 || command -v python) || { printf '%s\n' "serve: python not found"; return 127; }
+  [ "$bind" = 0.0.0.0 ] && printf 'serve: sharing %s on the local network (port %s)\n' "$PWD" "$port"
+  "$py" -m http.server --bind "$bind" "$port"
 }
