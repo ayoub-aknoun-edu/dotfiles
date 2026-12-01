@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# syscheck: one-screen health check of this machine.
+#
+#   syscheck          local checks only (~2 s, no network)
+#   syscheck --full   also pending updates (repo + AUR) and MEGA backup space
+#   syscheck --help
+#
+# Exit code: 0 all good, 1 warnings, 2 problems. Never changes anything.
+set -uo pipefail
+
+FULL=0
+case "${1:-}" in
+    --full|-f) FULL=1 ;;
+    --help|-h) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    "") ;;
+    *) echo "syscheck: unknown option '$1' (try --help)" >&2; exit 64 ;;
+esac
+
+# ── thresholds ───────────────────────────────────────────────────────────────
+DISK_WARN_PCT=85;   DISK_BAD_PCT=95
+MEM_WARN_PCT=90
+BACKUP_WARN_DAYS=2; BACKUP_CHECK_WARN_DAYS=40
+COREDUMP_WARN=5     # crashes of one program in 24 h
+MEGA_WARN_GIB=2
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
+BACKUP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/backup"
+
+# ── output ───────────────────────────────────────────────────────────────────
+if [[ -t 1 ]]; then
+    C_OK=$'\e[32m' C_WARN=$'\e[33m' C_BAD=$'\e[31m' C_DIM=$'\e[90m' C_HEAD=$'\e[1;34m' C_RST=$'\e[0m'
+else
+    C_OK="" C_WARN="" C_BAD="" C_DIM="" C_HEAD="" C_RST=""
+fi
+WARNINGS=0; PROBLEMS=0
+
+section() { printf '\n%s%s%s\n' "$C_HEAD" "$1" "$C_RST"; }
+line()    { printf '  %s%s%s %-16s %s\n' "$1" "$2" "$C_RST" "$3" "$4"; }
+ok()      { line "$C_OK"   "✓" "$1" "$2"; }
+info()    { line "$C_DIM"  "·" "$1" "$2"; }
+warn()    { line "$C_WARN" "!" "$1" "$2"; WARNINGS=$((WARNINGS + 1)); }
+bad()     { line "$C_BAD"  "✗" "$1" "$2"; PROBLEMS=$((PROBLEMS + 1)); }
+
+age_text() {  # seconds → "5 min" / "3 h" / "2 days"
+    local s=$1
+    if (( s < 7200 )); then echo "$((s / 60)) min"
+    elif (( s < 172800 )); then echo "$((s / 3600)) h"
+    else echo "$((s / 86400)) days"; fi
+}
+since_file() { echo $(( $(date +%s) - $(cat "$1") )); }  # file holds an epoch
+
+# ── checks ───────────────────────────────────────────────────────────────────
+check_system() {
+    section "System"
+    local failed
+    failed="$( { systemctl --failed --no-legend --plain; systemctl --user --failed --no-legend --plain; } \
+               | awk '{print $1}' | paste -sd' ')"
+    if [[ -n "$failed" ]]; then bad "Services" "failed: $failed"; else ok "Services" "none failed"; fi
+
+    if [[ -d "/usr/lib/modules/$(uname -r)" ]]; then
+        ok "Kernel" "$(uname -r), up $(uptime -p | sed 's/^up //')"
+    else
+        warn "Kernel" "updated since boot: reboot when convenient (running $(uname -r))"
+    fi
+
+    local pid
+    pid="$(pgrep -x -u "$USER" Hyprland | head -n1)"
+    if [[ -z "$pid" ]]; then
+        info "Hyprland" "not running"
+    elif tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q -- '--safe-mode'; then
+        bad "Hyprland" "in SAFE MODE after a crash: log out and back in (logs: $STATE/hypr/crash-logs)"
+    else
+        local crashes
+        crashes="$(find "$STATE/hypr/crash-logs" -mindepth 1 -maxdepth 1 -type d -mtime -7 2>/dev/null | wc -l)"
+        if (( crashes > 0 )); then warn "Hyprland" "$crashes crash(es) in the last 7 days"; else ok "Hyprland" "running, no crash in 7 days"; fi
+    fi
+
+    local dumps
+    dumps="$(coredumpctl list --since=-1d --json=short --no-pager 2>/dev/null \
+             | jq -r '[.[].exe | split("/") | last] | group_by(.) | map("\(length)× \(.[0])") | join(", ")' 2>/dev/null)"
+    local top
+    top="$(coredumpctl list --since=-1d --json=short --no-pager 2>/dev/null \
+           | jq '[.[].exe] | group_by(.) | map(length) | max // 0' 2>/dev/null || echo 0)"
+    if [[ -z "$dumps" ]]; then ok "App crashes" "none in 24 h"
+    elif (( top >= COREDUMP_WARN )); then warn "App crashes" "24 h: $dumps"
+    else info "App crashes" "24 h: $dumps"; fi
+}
+
+check_resources() {
+    section "Resources"
+    local mount avail pct
+    while read -r mount avail pct; do
+        pct="${pct%\%}"
+        if   (( pct >= DISK_BAD_PCT ));  then bad  "Disk $mount" "$pct % used, only $avail free"
+        elif (( pct >= DISK_WARN_PCT )); then warn "Disk $mount" "$pct % used, $avail free"
+        else ok "Disk $mount" "$pct % used ($avail free)"; fi
+    done < <(df -h --output=target,avail,pcent / /home 2>/dev/null | tail -n +2)
+
+    local mem
+    mem="$(free -b | awk '/^Mem:/ {printf "%d %.1f %.1f", $3*100/$2, $3/2^30, $2/2^30}')"
+    read -r pct used total <<< "$mem"
+    if (( pct >= MEM_WARN_PCT )); then warn "Memory" "$pct % ($used / $total GiB)"; else ok "Memory" "$pct % ($used / $total GiB)"; fi
+
+    local ssd=/var/lib/ssd-health/nvme0.json
+    if [[ -r "$ssd" ]]; then
+        local issues wear
+        issues="$(jq -r '.issues // ""' "$ssd")"; wear="$(jq -r '.percentage_used' "$ssd")"
+        if [[ -n "$issues" ]]; then warn "SSD" "$wear % worn · $issues"; else ok "SSD" "$wear % worn, healthy"; fi
+    else
+        info "SSD" "not checked yet (sudo systemctl start ssd-health)"
+    fi
+
+    local bat=/sys/class/power_supply/BAT0
+    if [[ -r "$bat/energy_full" ]]; then
+        info "Battery" "$(cat "$bat/capacity") %, health $(( $(cat "$bat/energy_full") * 100 / $(cat "$bat/energy_full_design") )) %, $(cat "$bat/cycle_count") cycles"
+    fi
+
+    # Only if Docker already runs: talking to docker.socket would start it.
+    if systemctl is-active --quiet docker.service; then
+        info "Docker" "$(docker system df --format '{{.Type}}: {{.Reclaimable}}' 2>/dev/null \
+                         | grep -E '^(Images|Build Cache)' | paste -sd',' | sed 's/,/, /') reclaimable"
+    fi
+}
+
+check_upkeep() {
+    section "Backups & upkeep"
+    if [[ -f "$BACKUP_DIR/last-success" ]]; then
+        local s; s="$(since_file "$BACKUP_DIR/last-success")"
+        if (( s > BACKUP_WARN_DAYS * 86400 )); then warn "Backup" "last one $(age_text "$s") ago (run: backup run)"
+        else ok "Backup" "last one $(age_text "$s") ago"; fi
+    else
+        bad "Backup" "never ran (backup init, then backup run)"
+    fi
+    if [[ -f "$BACKUP_DIR/last-check" ]]; then
+        local c; c="$(since_file "$BACKUP_DIR/last-check")"
+        if (( c > BACKUP_CHECK_WARN_DAYS * 86400 )); then warn "Backup verify" "last $(age_text "$c") ago (run: backup check)"
+        else ok "Backup verify" "last $(age_text "$c") ago"; fi
+    fi
+
+    local unit result units=()
+    for unit in backup dev-cleanup tmux-prune dots-autosync; do
+        result="$(systemctl --user show "$unit.service" -p Result --value 2>/dev/null)"
+        [[ "$result" == "success" || -z "$result" ]] || units+=("$unit ($result)")
+    done
+    result="$(systemctl show ssd-health.service -p Result --value 2>/dev/null)"
+    [[ "$result" == "success" || -z "$result" ]] || units+=("ssd-health ($result)")
+    if (( ${#units[@]} )); then bad "Timers" "last run failed: ${units[*]}"; else ok "Timers" "backup, cleanup, tmux-prune, dots sync, SSD: all OK"; fi
+
+    if systemctl is-active --quiet host-firewall.service; then ok "Firewall" "active"; else bad "Firewall" "NOT active (sudo systemctl start host-firewall)"; fi
+
+    local ahead
+    ahead="$(git -C "$HOME/dotfiles" rev-list --count '@{u}..HEAD' 2>/dev/null || echo "?")"
+    if [[ "$ahead" == "0" ]]; then ok "Dotfiles" "in sync with GitHub"
+    else warn "Dotfiles" "$ahead commit(s) not pushed yet"; fi
+
+    local pacnew
+    pacnew="$(pacdiff -o 2>/dev/null | paste -sd' ')"
+    if [[ -n "$pacnew" ]]; then warn "Config merges" "$pacnew"; else ok "Config merges" "no .pacnew files"; fi
+
+    local orphans
+    orphans="$(pacman -Qdtq 2>/dev/null | paste -sd' ')"
+    [[ -n "$orphans" ]] && info "Orphans" "$orphans (remove: sudo pacman -Rns \$(pacman -Qdtq))"
+}
+
+check_online() {
+    section "Online"
+    local repo aur
+    repo="$(timeout 30 checkupdates 2>/dev/null | wc -l)"
+    aur="$(timeout 30 yay -Qua 2>/dev/null | wc -l)"
+    if (( repo + aur > 0 )); then info "Updates" "$repo repo + $aur AUR pending (run: up)"
+    else ok "Updates" "system is up to date"; fi
+
+    local free
+    free="$(timeout 60 rclone about mega: --json 2>/dev/null | jq -r '.free // empty')"
+    if [[ -z "$free" ]]; then warn "MEGA" "could not reach MEGA"
+    elif (( free < MEGA_WARN_GIB * 1024 ** 3 )); then warn "MEGA" "only $(numfmt --to=iec "$free") free"
+    else ok "MEGA" "$(numfmt --to=iec "$free") free"; fi
+}
+
+check_system
+check_resources
+check_upkeep
+(( FULL )) && check_online
+
+printf '\n'
+if (( PROBLEMS )); then printf '%s%d problem(s), %d warning(s)%s\n' "$C_BAD" "$PROBLEMS" "$WARNINGS" "$C_RST"; exit 2
+elif (( WARNINGS )); then printf '%s%d warning(s)%s\n' "$C_WARN" "$WARNINGS" "$C_RST"; exit 1
+else printf '%sAll good.%s\n' "$C_OK" "$C_RST"; exit 0; fi

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # dev-cleanup: weekly trim of developer caches that grow without limit.
 # Run by dev-cleanup.timer (systemd --user); safe to run by hand any time.
-#   - Docker build cache older than 7 days      (rebuilt on demand)
+#   - Docker build cache older than 7 days, then capped at 10 GB (rebuilt on demand)
+#   - untagged (dangling) Docker images older than 7 days
+#     (tagged images are projects' own builds: never touched)
 #   - anonymous Docker volumes not in use        (NAMED volumes = project data: never touched)
 #   - yay AUR build folders untouched 30+ days   (re-cloned on next update)
 #   - uv cache entries no project references
@@ -9,6 +11,8 @@
 set -u
 
 BUILD_CACHE_AGE="168h"   # 7 days
+BUILD_CACHE_MAX="10gb"   # newest cache kept up to this size
+DANGLING_IMAGE_AGE="168h"
 YAY_MAX_AGE_DAYS=30
 YAY_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/yay"
 
@@ -18,7 +22,10 @@ log() { printf 'dev-cleanup: %s\n' "$*"; }
 log "start, free in /home: $(home_free)"
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    log "docker build cache: $(docker builder prune -af --filter "until=$BUILD_CACHE_AGE" 2>&1 | tail -n1)"
+    log "docker build cache (old): $(docker builder prune -af --filter "until=$BUILD_CACHE_AGE" 2>&1 | tail -n1)"
+    log "docker build cache (cap $BUILD_CACHE_MAX): $(docker builder prune -af --max-used-space "$BUILD_CACHE_MAX" 2>&1 | tail -n1)"
+    # Without -a, `image prune` removes only untagged images.
+    log "docker untagged images: $(docker image prune -f --filter "until=$DANGLING_IMAGE_AGE" 2>&1 | tail -n1)"
     # Without -a, `volume prune` removes only anonymous volumes.
     log "docker anonymous volumes: $(docker volume prune -f 2>&1 | tail -n1)"
 else
