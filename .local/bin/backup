@@ -10,6 +10,8 @@
 #   backup help
 #
 # What: ~/.config/backup/paths  Skipped: ~/.config/backup/excludes + files > 100 MB
+#   + private excludes (paths you don't want in this public repo):
+#     ~/.local/share/backup/excludes.local
 # Secrets live OUTSIDE the public dotfiles repo:
 #   restic password : ~/.local/share/backup/restic-password  (keep a copy in a password manager!)
 #   MEGA login      : ~/.config/rclone/rclone.conf  (remote named "mega")
@@ -20,6 +22,7 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/backup"
 STAGE_DIR="$DATA_DIR/stage"
 STAMP_FILE="$DATA_DIR/last-success"
 PRUNE_STAMP="$DATA_DIR/last-prune"
+LOCAL_EXCLUDES="$DATA_DIR/excludes.local"
 BACKUP_MAX_FILE="100M"
 PRUNE_EVERY_DAYS=7
 CHECK_STAMP="$DATA_DIR/last-check"
@@ -67,17 +70,35 @@ paths_file() {  # paths with $HOME expanded, existing ones only
 backup_args() {
     echo --files-from-verbatim "$1" --exclude-file "$CONF_DIR/excludes" \
          --exclude-larger-than "$BACKUP_MAX_FILE" --exclude-caches --one-file-system
+    [[ -s "$LOCAL_EXCLUDES" ]] && echo --exclude-file "$LOCAL_EXCLUDES"
+    return 0
 }
 
 cmd_run() {
     check_setup
     stage_extras
     local list; list="$(mktemp)"; paths_file > "$list"
+    local errlog; errlog="$(mktemp)"
+    local rc=0
+    # stderr is shown as usual and also kept, to count skipped files.
     # shellcheck disable=SC2046
-    if ! nice -n 19 ionice -c3 restic backup --tag auto $(backup_args "$list"); then
-        rm -f "$list"; notify -u critical "Backup failed" "Run 'backup run' in a terminal to see why."; exit 1
-    fi
+    nice -n 19 ionice -c3 restic backup --tag auto $(backup_args "$list") \
+        2> >(tee "$errlog" >&2) || rc=$?
+    wait  # let tee finish writing $errlog
     rm -f "$list"
+    case "$rc" in
+        0) ;;
+        3)  # Snapshot saved, but some files could not be read (permissions,
+            # deleted mid-run). The backup still counts; say what was skipped.
+            local skipped first
+            skipped="$(grep -c '^error: ' "$errlog" || true)"
+            first="$(grep -m1 '^error: ' "$errlog" | sed 's/^error: //')"
+            notify "Backup done, $skipped file(s) skipped" "Could not read: $first"
+            ;;
+        *)  rm -f "$errlog"
+            notify -u critical "Backup failed" "Run 'backup run' in a terminal to see why."; exit 1 ;;
+    esac
+    rm -f "$errlog"
     date +%s > "$STAMP_FILE"
     if due "$PRUNE_STAMP" "$PRUNE_EVERY_DAYS"; then
         restic forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 && date +%s > "$PRUNE_STAMP"
@@ -145,5 +166,5 @@ case "${1:-help}" in
                inc=(); for p in "$@"; do inc+=(--include "$p"); done
                restic restore "$snap" --target "$tgt" "${inc[@]}" ;;
     init)      cmd_init ;;
-    *)         sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)         sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
