@@ -17,6 +17,15 @@ while read -r url name; do
     echo "fetching $name"
     if curl -sfL --max-time 120 -o "$DEST/$name.part" "$url" \
         && file -b --mime-type "$DEST/$name.part" | grep -q '^image/'; then
+        # WebP sources are saved as PNG: Noctalia (Qt, no webp plugin here)
+        # can't show WebP. vips picks the output format from the extension.
+        if [[ "$(file -b --mime-type "$DEST/$name.part")" == image/webp && "$name" != *.webp ]]; then
+            if ! vips copy "$DEST/$name.part" "$DEST/$name" 2>/dev/null; then
+                echo "  convert failed: $url" >&2; rm -f "$DEST/$name"
+            fi
+            rm -f "$DEST/$name.part"
+            continue
+        fi
         mv "$DEST/$name.part" "$DEST/$name"
     else
         echo "  failed: $url" >&2
