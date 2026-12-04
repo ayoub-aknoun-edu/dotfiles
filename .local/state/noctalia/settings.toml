@@ -338,16 +338,16 @@ wallpaper_scheme = "faithful"
 directory = "/home/ayoub/Pictures/Wallpapers"
 
     [wallpaper.default]
-    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-9d1o88.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/hunter-x-hunter-1qq37g.png"
 
     [wallpaper.last]
-    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-9d1o88.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/hunter-x-hunter-1qq37g.png"
 
     [wallpaper.monitors.HDMI-A-1]
-    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-9d1o88.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/hunter-x-hunter-1qq37g.png"
 
     [wallpaper.monitors.eDP-1]
-    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-9d1o88.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/hunter-x-hunter-1qq37g.png"
 
     [[wallpaper.favorite]]
     path = "/home/ayoub/Pictures/Wallpapers/bleach-o5pejm.png"
