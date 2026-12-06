@@ -40,11 +40,9 @@ bind(mainMod .. " + CTRL + N",  shell.action("notifications"),  "Shell: notifica
 
 
 -- ─── Screenshot ───────────────────────────────────────────────────────────────
--- Through a temp file, not a pipe: pressing Esc gives satty an empty pipe and
--- it shows "could not load the image". Now satty opens only if there is an image.
--- Not `hyprshot ... &&`: hyprshot exits 1 even after a good capture.
-bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(
-       [[f=$(mktemp --suffix=.png); hyprshot -m region --raw >"$f"; [ -s "$f" ] && satty --filename "$f"; rm -f "$f"]]),
+-- ~/.local/bin/screenshot-annotate: hyprshot → temp file → satty (details and
+-- log in the script).
+bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("screenshot-annotate"),
      "Screenshot: select a region, then annotate")
 
 
