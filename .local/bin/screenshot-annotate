@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
 # screenshot-annotate (Super+Shift+A): select a region, then open it in satty
 # to annotate, copy or save. Esc during the selection cancels quietly.
+# Uses slurp + grim directly (what hyprshot wraps) so each step can be checked.
 # Each run is logged to ~/.local/state/screenshot-annotate.log (last 200 lines).
 set -uo pipefail
 
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/screenshot-annotate.log"
 mkdir -p "$(dirname "$LOG")"
 log() { printf '%s %s\n' "$(date +%T)" "$*" >> "$LOG"; }
+finish() { rm -f "$img"; tail -n 200 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; }
 
 img="$(mktemp --suffix=.png)"
-trap 'rm -f "$img"' EXIT
+trap finish EXIT
 
-# hyprshot exits 1 even after a good capture, so judge by the file.
-hyprshot -m region --raw > "$img" 2>> "$LOG"
+geom="$(slurp -d 2>> "$LOG")"
 rc=$?
-size=$(stat -c %s "$img" 2>/dev/null || echo 0)
-log "hyprshot rc=$rc bytes=$size $(file -b "$img" | cut -d, -f2 | tr -d ' ')"
+log "slurp rc=$rc geometry='$geom'"
+[[ $rc -eq 0 && -n "$geom" ]] || exit 0   # Esc / cancelled
 
-if (( size > 0 )); then
-    # --resize smart --floating-hack: floating window sized to the image; also
-    # avoids satty 0.23.0's crash on tiny images (Satty-org/Satty#848).
-    satty --filename "$img" --resize smart --floating-hack 2>> "$LOG"
-    log "satty rc=$?"
-fi
+grim -g "$geom" "$img" 2>> "$LOG"
+log "grim rc=$? bytes=$(stat -c %s "$img")"
+[[ -s "$img" ]] || { notify-send -a Screenshot "Screenshot failed" "See $LOG"; exit 1; }
 
-tail -n 200 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+# --resize smart --floating-hack: floating window sized to the image; also
+# avoids satty 0.23.0's crash on tiny images (Satty-org/Satty#848).
+satty --filename "$img" --resize smart --floating-hack 2>> "$LOG"
+log "satty rc=$?"
