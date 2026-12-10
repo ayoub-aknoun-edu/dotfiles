@@ -19,7 +19,7 @@ repo_root="$(dirname "$common_dir")"
 repo_name="$(basename "$repo_root")"
 wt_path="$(dirname "$repo_root")/${repo_name}-${task//\//-}"
 
-git worktree list --porcelain | grep -qxF "worktree $wt_path" \
+grep -qxF "worktree $wt_path" < <(git worktree list --porcelain) \
   || die "no worktree registered at $wt_path"
 
 case "$(pwd -P)/" in
@@ -48,6 +48,6 @@ git worktree remove "${force[@]}" "$wt_path"
 echo "Removed $wt_path"
 
 # A tmux window opened by cw is left alone; point it out if one is still open
-if [[ -n "${TMUX:-}" ]] && tmux list-windows -F '#{window_name}' | grep -qxF "$task"; then
+if [[ -n "${TMUX:-}" ]] && grep -qxF "$task" < <(tmux list-windows -F '#{window_name}'); then
   echo "Note: tmux window '$task' is still open (close it with prefix &)."
 fi

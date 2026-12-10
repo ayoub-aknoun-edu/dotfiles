@@ -40,8 +40,8 @@ bind(mainMod .. " + CTRL + N",  shell.action("notifications"),  "Shell: notifica
 
 
 -- ─── Screenshot ───────────────────────────────────────────────────────────────
--- ~/.local/bin/screenshot-annotate: hyprshot → temp file → satty (details and
--- log in the script).
+-- ~/.local/bin/screenshot-annotate: slurp (select) → grim (capture) → satty
+-- (details and log in the script).
 bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("screenshot-annotate"),
      "Screenshot: select a region, then annotate")
 

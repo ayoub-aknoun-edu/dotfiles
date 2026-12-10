@@ -66,7 +66,7 @@ check_system() {
     pid="$(pgrep -x -u "$USER" Hyprland | head -n1)"
     if [[ -z "$pid" ]]; then
         info "Hyprland" "not running"
-    elif tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q -- '--safe-mode'; then
+    elif [[ "$(tr '\0' ' ' < "/proc/$pid/cmdline")" == *--safe-mode* ]]; then
         bad "Hyprland" "in SAFE MODE after a crash: log out and back in (logs: $STATE/hypr/crash-logs)"
     else
         local crashes

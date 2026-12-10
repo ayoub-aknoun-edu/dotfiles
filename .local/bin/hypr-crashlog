@@ -15,7 +15,7 @@ RUNTIME="${XDG_RUNTIME_DIR:?}/hypr"
 
 pid="$(pgrep -x -u "$USER" Hyprland | head -n1 || true)"
 [[ -n "$pid" ]] || exit 0
-tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q -- '--safe-mode' || exit 0
+[[ "$(tr '\0' ' ' < "/proc/$pid/cmdline")" == *--safe-mode* ]] || exit 0
 
 # The running (safe-mode) instance is the newest directory; the crashed one is
 # the next newest. ($HYPRLAND_INSTANCE_SIGNATURE can be stale in systemd units.)

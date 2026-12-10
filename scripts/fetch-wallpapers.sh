@@ -16,7 +16,7 @@ while read -r url name; do
     [[ -s "$DEST/$name" ]] && continue
     echo "fetching $name"
     if curl -sfL --max-time 120 -o "$DEST/$name.part" "$url" \
-        && file -b --mime-type "$DEST/$name.part" | grep -q '^image/'; then
+        && [[ "$(file -b --mime-type "$DEST/$name.part")" == image/* ]]; then
         # WebP sources are saved as PNG: Noctalia (Qt, no webp plugin here)
         # can't show WebP. vips picks the output format from the extension.
         if [[ "$(file -b --mime-type "$DEST/$name.part")" == image/webp && "$name" != *.webp ]]; then

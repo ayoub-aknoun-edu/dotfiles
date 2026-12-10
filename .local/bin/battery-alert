@@ -41,7 +41,6 @@ fi
 last="$(cat "$state_file" 2>/dev/null || true)"
 
 notify() {
-  local pct="$1"; shift
   local title="$1"; shift
   local body="$1"; shift
   local timeout_ms="$1"; shift
@@ -58,7 +57,7 @@ notify() {
 }
 
 if (( capacity <= THRESH_CRIT )) && [[ "$last" != "$THRESH_CRIT" ]]; then
-  notify "$capacity" \
+  notify \
     "⚠️ BATTERY CRITICAL (${capacity}%)" \
     "Plug in NOW. The laptop can shut down at any moment." \
     0
@@ -67,7 +66,7 @@ if (( capacity <= THRESH_CRIT )) && [[ "$last" != "$THRESH_CRIT" ]]; then
 fi
 
 if (( capacity <= THRESH_WARN )) && [[ "$last" != "$THRESH_WARN" && "$last" != "$THRESH_CRIT" ]]; then
-  notify "$capacity" \
+  notify \
     "⚠️ Low battery (${capacity}%)" \
     "Please plug in soon to avoid an unexpected shutdown." \
     15000

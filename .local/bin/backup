@@ -47,7 +47,7 @@ check_setup() {
     command -v restic >/dev/null || die "restic not installed (sudo pacman -S restic rclone)"
     command -v rclone >/dev/null || die "rclone not installed (sudo pacman -S restic rclone)"
     [[ -s "$RESTIC_PASSWORD_FILE" ]] || die "no password file: $RESTIC_PASSWORD_FILE (run: backup init)"
-    rclone listremotes 2>/dev/null | grep -qx 'mega:' || die "no rclone remote 'mega' (run: rclone config)"
+    grep -qx 'mega:' < <(rclone listremotes 2>/dev/null) || die "no rclone remote 'mega' (run: rclone config)"
 }
 
 # Small things that live inside excluded folders.

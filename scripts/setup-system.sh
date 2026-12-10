@@ -336,7 +336,7 @@ cmd_firewall() {
     systemctl restart host-firewall.service
     systemctl restart systemd-resolved.service
     ok "firewall active: $(nft list chain inet host_fw input | grep -c accept) allow rules, default drop"
-    ok "LLMNR: $(resolvectl status | grep -m1 -o '[+-]LLMNR')"
+    ok "LLMNR: $(grep -m1 -o '[+-]LLMNR' < <(resolvectl status))"
 }
 
 # Second boot entry for the LTS kernel, cloned from the main linux entry so it
