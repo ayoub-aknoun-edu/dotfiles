@@ -58,6 +58,12 @@ local function apply_laptop_panel()
         scale    = 1,
         disabled = lid_closed() and external_connected(),
     })
+    -- A panel re-enabled this way can come back with DPMS still off (black
+    -- screen after a quick lid close/open, 2026-12-14). Switch it on once the
+    -- output is back up.
+    if not (lid_closed() and external_connected()) then
+        hl.exec_cmd("sleep 1; hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\", monitor = \"" .. LAPTOP .. "\" })'")
+    end
 end
 
 apply_laptop_panel()
