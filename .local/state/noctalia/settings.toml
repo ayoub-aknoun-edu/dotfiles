@@ -338,16 +338,16 @@ wallpaper_scheme = "faithful"
 directory = "/home/ayoub/Pictures/Wallpapers"
 
     [wallpaper.default]
-    path = "/home/ayoub/Pictures/Wallpapers/lofi-mlogp9.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-g7qzdl.png"
 
     [wallpaper.last]
-    path = "/home/ayoub/Pictures/Wallpapers/lofi-mlogp9.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-g7qzdl.png"
 
     [wallpaper.monitors.HDMI-A-1]
-    path = "/home/ayoub/Pictures/Wallpapers/lofi-mlogp9.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-g7qzdl.png"
 
     [wallpaper.monitors.eDP-1]
-    path = "/home/ayoub/Pictures/Wallpapers/lofi-mlogp9.jpg"
+    path = "/home/ayoub/Pictures/Wallpapers/adventure-time-g7qzdl.png"
 
     [[wallpaper.favorite]]
     path = "/home/ayoub/Pictures/Wallpapers/bleach-o5pejm.png"
